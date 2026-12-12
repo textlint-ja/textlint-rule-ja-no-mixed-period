@@ -8,13 +8,18 @@ on:
     types:
       - closed
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
     if: |
       github.event.pull_request.merged == true &&
       contains(github.event.pull_request.labels.*.name, 'Type: Release')
     runs-on: ubuntu-latest
-    environment: 
+    timeout-minutes: 10
+    environment:
       name: npm
     permissions:
       contents: write
@@ -26,56 +31,50 @@ jobs:
       release-url: ${{ steps.create-release.outputs.url }}
     steps:
       - name: Checkout
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
         with:
           persist-credentials: false
-      
+
       - name: Get package info
         id: package
         run: |
           VERSION=$(jq -r '.version' package.json)
           PACKAGE_NAME=$(jq -r '.name' package.json)
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "name=$PACKAGE_NAME" >> $GITHUB_OUTPUT
-      
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "name=$PACKAGE_NAME" >> "$GITHUB_OUTPUT"
+
       - name: Check if tag exists
         id: tag-check
         run: |
           if git rev-parse "v$VERSION" >/dev/null 2>&1; then
-            echo "exists=true" >> $GITHUB_OUTPUT
+            echo "exists=true" >> "$GITHUB_OUTPUT"
           else
-            echo "exists=false" >> $GITHUB_OUTPUT
+            echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
         env:
           VERSION: ${{ steps.package.outputs.version }}
-      
-      
+
+
       - name: Setup Node.js
         if: steps.tag-check.outputs.exists == 'false'
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
         with:
           node-version: 'lts/*'
           registry-url: 'https://registry.npmjs.org'
-      
-      - name: Install latest npm
-        if: steps.tag-check.outputs.exists == 'false'
-        run: |
-          echo "Current npm version: $(npm -v)"
-          npm install -g npm@latest
-          echo "Updated npm version: $(npm -v)"
-      
+
       - name: Install dependencies
         if: steps.tag-check.outputs.exists == 'false'
         run: yarn install --frozen-lockfile
-      
+
       - name: Build package
         if: steps.tag-check.outputs.exists == 'false'
         run: yarn run build
-      
-      - name: Publish to npm with provenance
+
+      # The npm bundled with Node.js LTS (lts/*) supports `npm stage publish` (needs npm >= 11.15)
+      - name: Staged publish to npm with provenance
         if: steps.tag-check.outputs.exists == 'false'
-        run: npm publish --access public
-      
+        run: npm stage publish --access public
+
       - name: Create GitHub Release with tag
         id: create-release
         if: steps.tag-check.outputs.exists == 'false'
@@ -84,20 +83,21 @@ jobs:
             --title "v$VERSION" \
             --target "$SHA" \
             --notes "$PR_BODY")
-          echo "url=$RELEASE_URL" >> $GITHUB_OUTPUT
+          echo "url=$RELEASE_URL" >> "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.package.outputs.version }}
           SHA: ${{ github.sha }}
           PR_BODY: ${{ github.event.pull_request.body }}
-  
+
   comment:
     needs: release
     if: |
-      always() && 
-      github.event_name == 'pull_request' && 
+      always() &&
+      github.event_name == 'pull_request' &&
       needs.release.outputs.released == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pull-requests: write
     steps:
@@ -107,7 +107,7 @@ jobs:
           gh pr comment "$PR_NUMBER" \
             --repo "$REPOSITORY" \
             --body "✅ **Release v$VERSION completed successfully!**
-          
+
           - 📦 npm package: https://www.npmjs.com/package/$PACKAGE_NAME/v/$VERSION
           - 🏷️ GitHub Release: $RELEASE_URL
           - 🔗 Workflow run: $SERVER_URL/$REPOSITORY/actions/runs/$RUN_ID"
@@ -120,14 +120,14 @@ jobs:
           SERVER_URL: ${{ github.server_url }}
           REPOSITORY: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
-      
+
       - name: Comment on PR - Failure
         if: needs.release.result == 'failure'
         run: |
           gh pr comment "$PR_NUMBER" \
             --repo "$REPOSITORY" \
             --body "❌ **Release v$VERSION failed**
-          
+
           Please check the workflow logs for details.
           🔗 Workflow run: $SERVER_URL/$REPOSITORY/actions/runs/$RUN_ID"
         env:
