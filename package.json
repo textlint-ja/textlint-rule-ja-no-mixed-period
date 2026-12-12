@@ -8,6 +8,9 @@
   "email": "azuciao@gmail.com",
   "homepage": "https://github.com/textlint-ja/textlint-rule-ja-no-mixed-period",
   "license": "MIT",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "bugs": {
     "url": "https://github.com/textlint-ja/textlint-rule-ja-no-mixed-period/issues"
   },
@@ -43,7 +46,7 @@
     "typescript": "^4.9.4"
   },
   "dependencies": {
-    "check-ends-with-period": "^3.0.2",
+    "check-ends-with-period": "^4.0.0",
     "textlint-rule-helper": "^2.2.4"
   },
   "prettier": {

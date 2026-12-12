@@ -216,6 +216,37 @@ tester.run("textlint-rule-ja-no-mixed-period", rule, {
                 }
             ]
         },
+        // surrogate pairs before the end
+        {
+            text: "😆を含む文です",
+            output: "😆を含む文です。",
+            options: {
+                forceAppendPeriod: true
+            },
+            errors: [
+                {
+                    message: `文末が"。"で終わっていません。
+理由: 句点は文の境界を明確にし、読み手の理解を助けます
+修正: 適切な文末表現で文を完結させ、句点を追加してください
+例: 「〜です。」「〜ます。」「〜でした。」など`,
+                    line: 1,
+                    column: 8
+                }
+            ]
+        },
+        {
+            text: "😆を含む文です.",
+            output: "😆を含む文です。",
+            errors: [
+                {
+                    message: `文末が"。"で終わっていません。
+理由: 日本語文章では"。"を使用します
+修正: "."を"。"に置き換えてください`,
+                    line: 1,
+                    column: 9
+                }
+            ]
+        },
         // emojis are not allowed by default
         {
             text: "絵文字が末尾にある。😆",

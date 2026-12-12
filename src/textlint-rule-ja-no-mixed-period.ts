@@ -88,7 +88,7 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
             if (!japaneseRegExp.test(lastStrText)) {
                 return;
             }
-            const { valid, periodMark, index } = checkEndsWithPeriod(lastStrText, {
+            const { valid, periodMark, range } = checkEndsWithPeriod(lastStrText, {
                 periodMarks: allowPeriodMarks,
                 allowEmoji: allowEmojiAtEnd
             });
@@ -96,6 +96,8 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
             if (valid) {
                 return;
             }
+            // range is [start, end) of periodMark in UTF-16 code units, same as textlint's index
+            const [index, end] = range;
             // 文末がスペースである場合はスペースを削除する
             if (/\s/.test(periodMark)) {
                 report(
@@ -106,7 +108,7 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
 修正: 空白を削除してください`,
                         {
                             index,
-                            fix: fixer.replaceTextRange([index, index + periodMark.length], "")
+                            fix: fixer.replaceTextRange([index, end], "")
                         }
                     )
                 );
@@ -123,7 +125,7 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
 修正: "${periodMark}"を"${preferPeriodMark}"に置き換えてください`,
                         {
                             index: index,
-                            fix: fixer.replaceTextRange([index, index + preferPeriodMark.length], preferPeriodMark)
+                            fix: fixer.replaceTextRange([index, end], preferPeriodMark)
                         }
                     )
                 );
@@ -140,7 +142,7 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
 例: 「〜です${preferPeriodMark}」「〜ます${preferPeriodMark}」「〜でした${preferPeriodMark}」など`,
                             {
                                 index: index,
-                                fix: fixer.replaceTextRange([index + 1, index + 1], preferPeriodMark)
+                                fix: fixer.replaceTextRange([end, end], preferPeriodMark)
                             }
                         )
                     );
